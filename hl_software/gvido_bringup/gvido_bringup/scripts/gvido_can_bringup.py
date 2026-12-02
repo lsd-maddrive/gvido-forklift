@@ -17,8 +17,8 @@ class VescCanRpmNode(Node):
         self.declare_parameter('max_mech_rpm', 150)     # максимальная линейная скорость
         self.declare_parameter('max_turn_rpm', 120)      # максимальная скорость поворота (НОВЫЙ параметр)
         self.declare_parameter('pole_pairs', 15)
-        self.declare_parameter('vesc_id_1', 0x76)
-        self.declare_parameter('vesc_id_2', 0x73)
+        self.declare_parameter('vesc_id_1', 67)
+        self.declare_parameter('vesc_id_2', 79)
         self.declare_parameter('can_interface', 'can0')
         self.declare_parameter('reconnect_period', 2.0)
 
