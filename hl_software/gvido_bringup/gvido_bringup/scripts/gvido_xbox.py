@@ -1,115 +1,191 @@
-"""Преобразует ввод Xbox через SDL в команды ручного управления Gvido."""
+"""Управление Gvido с джойстика Xbox."""
 
 from math import isfinite
 
-from gvido_msg.msg import ManualCommand
 import rclpy
-from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
+from rclpy.clock import Clock, ClockType
 from rclpy.qos import qos_profile_sensor_data
+from rclpy.executors import ExternalShutdownException
+
 from sensor_msgs.msg import Joy
+from gvido_msg.msg import ManualCommand, PlcFeedback
 
 
 class XboxTeleop(Node):
-    """Публикует ручные команды и выдаёт нейтраль при пропадании джойстика."""
+    LEFT_TRIGGER = 4
+    RIGHT_TRIGGER = 5
+    RIGHT_STICK_X = 2
 
-    LEFT_BUMPER = 9
-    RIGHT_BUMPER = 10
     BUTTON_A = 0
     BUTTON_Y = 3
     DPAD_UP = 11
     DPAD_DOWN = 12
-    RIGHT_STICK_X = 2
+
     JOY_TIMEOUT_NS = 250_000_000
+    FEEDBACK_TIMEOUT_NS = 500_000_000
+    DEADZONE = 0.05
+    MAX_RPM = 195
 
     def __init__(self):
         super().__init__('gvido_xbox')
-        self.steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
-        self.last_input_ns = None
+
+        self.clock = Clock(clock_type=ClockType.STEADY_TIME)
+
+        self.last_input = None
+        self.last_feedback = None
         self.armed = False
-        self.lift_buttons_released = True
-        self.rpm_buttons_released = True
-        self.command = ManualCommand()
-        self.publisher = self.create_publisher(ManualCommand, 'manual_command', 10)
-        self.subscription = self.create_subscription(
-            Joy, 'joy', self.on_joy, qos_profile_sensor_data,
-        )
-        self.timer = self.create_timer(0.05, self.publish_command, clock=self.steady_clock)
 
-    def input_expired(self, now_ns):
-        return (
-            self.last_input_ns is None
-            or now_ns - self.last_input_ns >= self.JOY_TIMEOUT_NS
-        )
+        self.drive = 0.0
+        self.steering = 0.0
+        self.rpm_limit = 0
 
-    def on_joy(self, message):
-        now_ns = self.steady_clock.now().nanoseconds
-        if self.input_expired(now_ns):
+        self.lift_released = True
+        self.rpm_released = True
+
+        self.manual_pub = self.create_publisher(
+            ManualCommand, 'manual_command', 10)
+
+        self.joy_sub = self.create_subscription(
+            Joy, 'joy', self.on_joy, qos_profile_sensor_data)
+
+        self.feedback_sub = self.create_subscription(
+            PlcFeedback, 'plc_feedback', self.on_feedback, 1)
+
+        self.timer = self.create_timer(
+            0.05, self.publish_wheels, clock=self.clock)
+
+    def now(self):
+        return self.clock.now().nanoseconds
+
+    def expired(self, timestamp, timeout):
+        return timestamp is None or self.now() - timestamp >= timeout
+
+    def deadzone(self, value):
+        return 0.0 if abs(value) < self.DEADZONE else value
+
+    def on_feedback(self, msg):
+        self.rpm_limit = max(0, min(self.MAX_RPM, msg.rpm_limit))
+        self.last_feedback = self.now()
+
+    def on_joy(self, msg):
+        if self.expired(self.last_input, self.JOY_TIMEOUT_NS):
             self.armed = False
+
         if (
-            len(message.buttons) <= self.DPAD_DOWN
-            or len(message.axes) <= self.RIGHT_STICK_X
-            or not isfinite(message.axes[self.RIGHT_STICK_X])
+            len(msg.axes) <= self.RIGHT_TRIGGER
+            or len(msg.buttons) <= self.DPAD_DOWN
+            or not all(isfinite(msg.axes[i]) for i in (2, 4, 5))
         ):
-            self.last_input_ns = None
+            self.last_input = None
             self.armed = False
+            self.drive = self.steering = 0.0
             return
 
-        self.last_input_ns = now_ns
-        forward = bool(message.buttons[self.RIGHT_BUMPER])
-        reverse = bool(message.buttons[self.LEFT_BUMPER])
-        raise_forks = bool(message.buttons[self.DPAD_UP])
-        lower_forks = bool(message.buttons[self.DPAD_DOWN])
-        increase_rpm = bool(message.buttons[self.BUTTON_Y])
-        decrease_rpm = bool(message.buttons[self.BUTTON_A])
-        steering = max(-1.0, min(1.0, message.axes[self.RIGHT_STICK_X]))
+        self.last_input = self.now()
+
+        # Курки: 0 — отпущен, -1 — полностью нажат.
+        forward = self.deadzone(
+            max(0.0, min(1.0, -msg.axes[self.RIGHT_TRIGGER])))
+
+        reverse = self.deadzone(
+            max(0.0, min(1.0, -msg.axes[self.LEFT_TRIGGER])))
+
+        steering = self.deadzone(
+            max(-1.0, min(1.0, msg.axes[self.RIGHT_STICK_X])))
+
+        up = bool(msg.buttons[self.DPAD_UP])
+        down = bool(msg.buttons[self.DPAD_DOWN])
+        increase = bool(msg.buttons[self.BUTTON_Y])
+        decrease = bool(msg.buttons[self.BUTTON_A])
+
+        # Активация только после отпускания органов управления.
         if not self.armed:
-            self.armed = not (
-                forward or reverse or raise_forks or lower_forks
-                or increase_rpm or decrease_rpm or steering
-            )
-            self.lift_buttons_released = self.armed
-            self.rpm_buttons_released = self.armed
-            self.command = ManualCommand()
+            self.armed = not any((
+                forward, reverse, steering,
+                up, down, increase, decrease
+            ))
+            self.lift_released = self.armed
+            self.rpm_released = self.armed
+            self.drive = self.steering = 0.0
             return
 
-        self.command = ManualCommand(
-            drive=int(forward) - int(reverse),
-            steering=steering,
-        )
-        lift_step = self.lift_buttons_released and raise_forks != lower_forks
-        rpm_step = self.rpm_buttons_released and increase_rpm != decrease_rpm
-        self.lift_buttons_released = not (raise_forks or lower_forks)
-        self.rpm_buttons_released = not (increase_rpm or decrease_rpm)
-        if lift_step or rpm_step:
-            self.publish_command(
-                lift_mode=ManualCommand.LIFT_STEP if lift_step else ManualCommand.LIFT_KEEP,
-                lift_cm=(10 if raise_forks else -10) if lift_step else 0,
-                rpm_limit_mode=ManualCommand.RPM_STEP if rpm_step else ManualCommand.RPM_KEEP,
-                rpm_limit_percent=(10 if increase_rpm else -10) if rpm_step else 0,
-            )
+        # Одновременное нажатие курков — остановка.
+        if forward > 0 and reverse > 0:
+            self.drive = self.steering = 0.0
+        else:
+            self.drive = forward - reverse
+            self.steering = steering
 
-    def publish_command(self, **updates):
-        if self.input_expired(self.steady_clock.now().nanoseconds):
+        lift_step = self.lift_released and up != down
+        rpm_step = self.rpm_released and increase != decrease
+
+        self.lift_released = not (up or down)
+        self.rpm_released = not (increase or decrease)
+
+        if lift_step or rpm_step:
+            cmd = ManualCommand(
+                settings_only=True,
+                lift_mode=(
+                    ManualCommand.LIFT_STEP if lift_step
+                    else ManualCommand.LIFT_KEEP
+                ),
+                lift_cm=(10 if up else -10) if lift_step else 0,
+                rpm_limit_mode=(
+                    ManualCommand.RPM_STEP if rpm_step
+                    else ManualCommand.RPM_KEEP
+                ),
+                rpm_limit_percent=(
+                    (10 if increase else -10) if rpm_step else 0
+                ),
+            )
+            cmd.header.stamp = self.get_clock().now().to_msg()
+            self.manual_pub.publish(cmd)
+
+    def calculate_rpm(self):
+        left = self.drive - self.steering
+        right = self.drive + self.steering
+
+        scale = self.rpm_limit / max(1.0, abs(left), abs(right))
+
+        return round(left * scale), round(right * scale)
+
+    def publish_wheels(self):
+        if (
+            self.expired(self.last_input, self.JOY_TIMEOUT_NS)
+            or self.expired(self.last_feedback, self.FEEDBACK_TIMEOUT_NS)
+        ):
             self.armed = False
-            self.command = ManualCommand()
-        command = ManualCommand(
-            drive=self.command.drive,
-            steering=self.command.steering,
-            **updates,
+            self.drive = self.steering = 0.0
+
+        left, right = self.calculate_rpm() if self.armed else (0, 0)
+
+        self.send_wheels(left, right)
+
+    def send_wheels(self, left, right):
+        cmd = ManualCommand(
+            direct_wheel_rpm=True,
+            left_rpm=left,
+            right_rpm=right,
         )
-        command.header.stamp = self.get_clock().now().to_msg()
-        self.publisher.publish(command)
+        cmd.header.stamp = self.get_clock().now().to_msg()
+        self.manual_pub.publish(cmd)
 
 
 def main(args=None):
-    """Запускает узел ручного управления."""
     rclpy.init(args=args)
     node = XboxTeleop()
+
     try:
         rclpy.spin(node)
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        if rclpy.ok():
+            node.send_wheels(0, 0)
         node.destroy_node()
         rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()

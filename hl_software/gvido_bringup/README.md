@@ -45,6 +45,23 @@ sysctl net.ipv4.ip_unprivileged_port_start
 
 ## Диагностика
 
+### Флаги RunZLCA
+
+При запуске оба флага включены. Через `/manual_command` можно выключать и включать колёса независимо. Значения полей `run_left_mode` и `run_right_mode` означают: `0` сохранить текущее состояние, `1` выключить, `2` включить.
+
+```zsh
+# Выключить оба колеса.
+ros2 topic pub --once /manual_command gvido_msg/msg/ManualCommand '{run_left_mode: 1, run_right_mode: 1}'
+# Включить левое колесо, сохранив состояние правого.
+ros2 topic pub --once /manual_command gvido_msg/msg/ManualCommand '{run_left_mode: 2}'
+# Включить оба колеса.
+ros2 topic pub --once /manual_command gvido_msg/msg/ManualCommand '{run_left_mode: 2, run_right_mode: 2}'
+```
+
+После изменения любого флага шлюз обнуляет задания и ждёт нейтральную команду перед возобновлением хода. Для выключенного колеса выдаётся 0 об/мин.
+
+Чтобы подать сброс, отправь `{run_left_mode: 1, run_right_mode: 1, reset_mode: 2}` в тот же топик. Когда ПЛК обработает сброс, отправь `{reset_mode: 1}`, чтобы снять сигнал. Значение `0` сохраняет состояние сброса.
+
 ```zsh
 ros2 launch gvido_bringup plc_manual.launch.py --show-args
 ros2 topic echo /joy

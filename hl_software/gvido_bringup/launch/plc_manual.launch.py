@@ -14,7 +14,7 @@ def generate_launch_description():
     """Использует адрес из plc1.png и нулевой предел скорости по умолчанию."""
     return LaunchDescription([
         DeclareLaunchArgument('input', default_value='xbox', choices=['xbox', 'gui', 'xbox_gui']),
-        DeclareLaunchArgument('bind_address', default_value='192.168.1.200'),
+        DeclareLaunchArgument('bind_address', default_value='192.168.1.10'),
         DeclareLaunchArgument('port', default_value='502'),
         DeclareLaunchArgument(
             'lift_max_cm', default_value='-1',
@@ -34,12 +34,12 @@ def generate_launch_description():
             ])),
             condition=IfCondition(NotEqualsSubstitution(LaunchConfiguration('input'), 'gui')),
         ),
-        Node(
-            package='gvido_gui',
-            executable='plc_panel',
-            condition=IfCondition(NotEqualsSubstitution(LaunchConfiguration('input'), 'xbox')),
-            output='screen',
-        ),
+        # Node(
+        #     package='gvido_gui',
+        #     executable='plc_panel',
+        #     condition=IfCondition(NotEqualsSubstitution(LaunchConfiguration('input'), 'xbox')),
+        #     output='screen',
+        # ),
         Node(
             package='gvido_bringup',
             executable='gvido_modbus',
