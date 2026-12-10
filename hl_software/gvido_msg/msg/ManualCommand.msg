@@ -1,10 +1,5 @@
 std_msgs/Header header
 
-# Команда хода. -1 назад, 0 нейтраль, 1 вперёд.
-int8 drive
-# Нормализованный поворот от -1 вправо до 1 влево.
-float32 steering
-
 uint8 LIFT_KEEP=0
 uint8 LIFT_SET=1
 uint8 LIFT_STEP=2
@@ -21,8 +16,7 @@ int16 rpm_limit_percent
 # Применить настройки без обновления команды хода и её тайм-аута.
 bool settings_only
 
-# При true используются знаковые задания колёс в об/мин.
-bool direct_wheel_rpm
+# Знаковые задания левого и правого колёс в об/мин.
 int16 left_rpm
 int16 right_rpm
 
@@ -38,3 +32,5 @@ uint8 RUN_DISABLE=1
 uint8 RUN_ENABLE=2
 uint8 run_left_mode
 uint8 run_right_mode
+# Разрешение выполнения задания вил по Modbus 0x0025.
+uint8 run_lift_mode

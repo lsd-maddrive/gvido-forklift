@@ -1,7 +1,6 @@
 """Modbus TCP-сервер для проекта Gvido."""
 
 import asyncio
-from math import isfinite
 from time import monotonic
 
 import rclpy
@@ -22,6 +21,8 @@ WHEEL_FEEDBACK_ADDRESS = 0x0015
 ERROR_ADDRESS = 0x0011
 DISCRETE_ADDRESS = 0x0021
 
+RUN_LIFT_ADDRESS = 0x0025
+RUN_LIFT_MASK = 1 << (RUN_LIFT_ADDRESS % 16)
 RESET_ADDRESS = 0x0026
 RESET_MASK = 1 << (RESET_ADDRESS % 16)
 RUN_LEFT_MASK = 1 << (0x0027 % 16)
@@ -43,7 +44,7 @@ def is_fresh(timestamp, timeout):
 class PlcBridge(Node):
 
     def __init__(self):
-        super().__init__('gvido_modbus')
+        super().__init__('zlac_modbus')
 
         # Параметры
         self.bind_address = self.declare_parameter('bind_address', '127.0.0.1').value
@@ -51,8 +52,8 @@ class PlcBridge(Node):
         self.unit_id = self.declare_parameter('unit_id', 1).value
         self.rpm_ceiling = self.declare_parameter('rpm_limit', 0).value
         self.rpm_limit_percent = self.declare_parameter('initial_rpm_percent', 0).value
-        self.lift_max_cm = self.declare_parameter('lift_max_cm', -1).value
-        initial_cm = self.declare_parameter('lift_initial_cm', -1).value
+        self.lift_max_cm = self.declare_parameter('lift_max_cm', 150).value
+        initial_cm = self.declare_parameter('lift_initial_cm', 0).value
 
         # Проверка параметров
         if not 1 <= self.port <= 65535:
@@ -63,6 +64,8 @@ class PlcBridge(Node):
             raise ValueError(f'rpm_limit must be 0..{DRIVE_MAX_RPM}')
         if not 0 <= self.rpm_limit_percent <= 100:
             raise ValueError('initial_rpm_percent must be 0..100')
+        if self.lift_max_cm == -1 and initial_cm == 0:
+            initial_cm = -1
         if not -1 <= initial_cm <= self.lift_max_cm <= 65535:
             raise ValueError('Invalid lift parameters')
 
@@ -107,6 +110,10 @@ class PlcBridge(Node):
         self.get_logger().info(f'ResetZLCA: {int(self.reset)}')
 
     def on_manual_command(self, cmd):
+        if cmd.run_lift_mode == ManualCommand.RUN_DISABLE:
+            self.run_flags &= ~RUN_LIFT_MASK
+        elif cmd.run_lift_mode == ManualCommand.RUN_ENABLE:
+            self.run_flags |= RUN_LIFT_MASK
         if cmd.run_left_mode != ManualCommand.RUN_KEEP or cmd.run_right_mode != ManualCommand.RUN_KEEP:
             self.set_run_flags(cmd.run_left_mode, cmd.run_right_mode)
             if cmd.reset_mode in (ManualCommand.RESET_ASSERT, ManualCommand.RESET_CLEAR):
@@ -140,15 +147,7 @@ class PlcBridge(Node):
 
         if cmd.settings_only:
             return
-        if cmd.direct_wheel_rpm:
-            self.apply_wheel_rpm(cmd.left_rpm, cmd.right_rpm)
-        elif cmd.drive in (-1, 0, 1) and isfinite(cmd.steering):
-            steering = clamp(cmd.steering, -1.0, 1.0)
-            left, right = cmd.drive - steering, cmd.drive + steering
-            scale = self.rpm_limit / max(1.0, abs(left), abs(right))
-            self.apply_wheel_rpm(round(left * scale), round(right * scale))
-        else:
-            self.command_at = None
+        self.apply_wheel_rpm(cmd.left_rpm, cmd.right_rpm)
 
     def set_run_flags(self, left_mode, right_mode):
         flags = self.run_flags
@@ -214,10 +213,15 @@ class PlcBridge(Node):
 
             lift_target_valid=self.lift_target_cm is not None,
             lift_target_cm=self.lift_target_cm or 0,
+            lift_max_cm=self.lift_max_cm,
 
             rpm_limit_percent=self.rpm_limit_percent,
             rpm_limit=self.rpm_limit,
             rpm_ceiling=self.rpm_ceiling,
+            run_left=bool(self.run_flags & RUN_LEFT_MASK),
+            run_right=bool(self.run_flags & RUN_RIGHT_MASK),
+            reset_active=self.reset,
+            run_lift=bool(self.run_flags & RUN_LIFT_MASK),
         ))
 
     async def on_request(self, function, start, address, count, registers, values):
@@ -235,8 +239,8 @@ class PlcBridge(Node):
             registers[LIFT_ADDRESS - start] = self.lift_target_cm
             return None
 
-        # FC02: ResetZLCA и RunZLCA
-        if function == 2 and address == DISCRETE_ADDRESS:
+        # FC02: разрешение вил, ResetZLCA и RunZLCA
+        if function == 2 and DISCRETE_ADDRESS <= address < address + count <= DISCRETE_ADDRESS + 8:
             offset = DISCRETE_ADDRESS // 16 - start
             registers[offset] = self.run_flags | (
                 RESET_MASK if self.reset else 0)

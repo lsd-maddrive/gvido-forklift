@@ -28,8 +28,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'gvido_xbox = gvido_bringup.scripts.gvido_xbox:main',
-            'gvido_modbus = gvido_bringup.scripts.gvido_modbus:main',
+            'zlac_xbox = gvido_bringup.scripts.zlac_xbox:main',
+            'zlac_modbus = gvido_bringup.scripts.zlac_modbus:main',
             'gvido_can_bringup = gvido_bringup.scripts.gvido_can_bringup:main',
         ],
     },

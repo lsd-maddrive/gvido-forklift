@@ -10,7 +10,8 @@ def generate_launch_description():
         Node(
             package='joy',
             executable='game_controller_node',
+            name='zlac_game_controller',
             parameters=[{'deadzone': 0.12, 'autorepeat_rate': 20.0}],
         ),
-        Node(package='gvido_bringup', executable='gvido_xbox'),
+        Node(package='gvido_bringup', executable='zlac_xbox'),
     ])

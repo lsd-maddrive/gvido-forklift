@@ -10,6 +10,7 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        ('share/' + package_name + '/qml', ['qml_preview/Main.qml']),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -24,7 +25,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'plc_panel = gvido_gui.plc_panel:main',
+            'zlac_plc_panel = gvido_gui.zlac_plc_panel:main',
+            'zlac_plc_panel_tk = gvido_gui.zlac_plc_panel_tk:main',
         ],
     },
 )

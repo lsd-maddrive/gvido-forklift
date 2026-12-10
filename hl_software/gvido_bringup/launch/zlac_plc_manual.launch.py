@@ -17,11 +17,11 @@ def generate_launch_description():
         DeclareLaunchArgument('bind_address', default_value='192.168.1.10'),
         DeclareLaunchArgument('port', default_value='502'),
         DeclareLaunchArgument(
-            'lift_max_cm', default_value='-1',
+            'lift_max_cm', default_value='150',
             description='Подтверждённая верхняя граница высоты вил в см. Значение -1 отключает выдачу цели.',
         ),
         DeclareLaunchArgument(
-            'lift_initial_cm', default_value='-1',
+            'lift_initial_cm', default_value='0',
             description='Начальная абсолютная цель вил в см. Значение -1 оставляет цель незаданной.',
         ),
         DeclareLaunchArgument(
@@ -30,19 +30,19 @@ def generate_launch_description():
         ),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(PathJoinSubstitution([
-                FindPackageShare('gvido_bringup'), 'launch', 'xbox_manual.launch.py',
+                FindPackageShare('gvido_bringup'), 'launch', 'zlac_xbox_manual.launch.py',
             ])),
             condition=IfCondition(NotEqualsSubstitution(LaunchConfiguration('input'), 'gui')),
         ),
-        # Node(
-        #     package='gvido_gui',
-        #     executable='plc_panel',
-        #     condition=IfCondition(NotEqualsSubstitution(LaunchConfiguration('input'), 'xbox')),
-        #     output='screen',
-        # ),
+        Node(
+            package='gvido_gui',
+            executable='zlac_plc_panel',
+            condition=IfCondition(NotEqualsSubstitution(LaunchConfiguration('input'), 'xbox')),
+            output='screen',
+        ),
         Node(
             package='gvido_bringup',
-            executable='gvido_modbus',
+            executable='zlac_modbus',
             parameters=[{
                 'bind_address': ParameterValue(LaunchConfiguration('bind_address'), value_type=str),
                 'port': ParameterValue(LaunchConfiguration('port'), value_type=int),
