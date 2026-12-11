@@ -50,7 +50,7 @@ def generate_launch_description():
         PythonLaunchDescriptionSource([
             PathJoinSubstitution([
                 get_package_share_directory('gvido_vision'),
-                'launch/drivers',
+                'launch', 'drivers', 'camera',
                 'oak_d_pro_camera.launch.py'
             ])
         ]),
@@ -62,7 +62,7 @@ def generate_launch_description():
         PythonLaunchDescriptionSource([
             PathJoinSubstitution([
                 get_package_share_directory('gvido_vision'),
-                'launch/drivers',
+                'launch', 'drivers', 'lidar',
                 'unitree_lidar_driver.launch.py'
             ])
         ]),

@@ -47,7 +47,7 @@ class PlcBridge(Node):
         super().__init__('zlac_modbus')
 
         # Параметры
-        self.bind_address = self.declare_parameter('bind_address', '127.0.0.1').value
+        self.bind_address = self.declare_parameter('bind_address', '192.168.1.5').value
         self.port = self.declare_parameter('port', 1502).value
         self.unit_id = self.declare_parameter('unit_id', 1).value
         self.rpm_ceiling = self.declare_parameter('rpm_limit', 0).value

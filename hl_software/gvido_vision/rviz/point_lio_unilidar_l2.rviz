@@ -1,0 +1,43 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Enabled: true
+      Name: Grid
+      Cell Size: 1
+      Plane Cell Count: 20
+    - Class: rviz_default_plugins/PointCloud2
+      Enabled: true
+      Name: Registered cloud
+      Topic:
+        Value: /cloud_registered
+        Reliability Policy: Best Effort
+      Style: Points
+      Size (Pixels): 2
+      Color Transformer: AxisColor
+    - Class: rviz_default_plugins/Path
+      Enabled: true
+      Name: Odometry path
+      Topic:
+        Value: /path
+        Reliability Policy: Best Effort
+      Color: 255; 160; 64
+      Line Style: Lines
+  Enabled: true
+  Global Options:
+    Fixed Frame: camera_init
+    Background Color: 26; 31; 38
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 20
+      Pitch: 0.65
+      Yaw: 0.8

@@ -1,8 +1,14 @@
 from setuptools import find_packages, setup
 import os
+from pathlib import Path
 from glob import glob
 
 package_name = 'gvido_vision'
+share_directory = Path('share') / package_name
+source_files = sorted(Path('launch').rglob('*.launch.*'))
+source_files.extend(sorted(Path('config').rglob('*.yaml')))
+source_files.extend(sorted(Path('gvido_vision/scripts').rglob('*.py')))
+source_directories = sorted({file.parent for file in source_files})
 
 setup(
     name=package_name,
@@ -11,11 +17,12 @@ setup(
     data_files=[
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
-        ('share/' + package_name, ['package.xml']),
-        (os.path.join('share', package_name, 'config'), glob(os.path.join('config', '*.yaml'))),
-        (os.path.join('share', package_name, 'launch'), glob(os.path.join('launch', '*launch.[pxy][yma]*'))),
-        (os.path.join('share', package_name, 'launch/drivers'), glob(os.path.join('launch/drivers', '*launch.[pxy][yma]*'))),
-        (os.path.join('share', package_name, 'gvido_vision/scripts'), glob(os.path.join('gvido_vision/scripts', '*.py'))),
+        ('share/' + package_name, ['package.xml', 'README.md']),
+        *[
+            (str(share_directory / directory),
+             [str(file) for file in source_files if file.parent == directory])
+            for directory in source_directories
+        ],
         (os.path.join('share', package_name, 'rviz'), glob(os.path.join('rviz', '*.rviz'))),
     ],
     install_requires=['setuptools'],

@@ -11,10 +11,10 @@ from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
-    """Использует адрес из plc1.png и нулевой предел скорости по умолчанию."""
+    """Использует адрес компьютера стенда и нулевой предел скорости по умолчанию."""
     return LaunchDescription([
         DeclareLaunchArgument('input', default_value='xbox', choices=['xbox', 'gui', 'xbox_gui']),
-        DeclareLaunchArgument('bind_address', default_value='192.168.1.10'),
+        DeclareLaunchArgument('bind_address', default_value='192.168.1.5'),
         DeclareLaunchArgument('port', default_value='502'),
         DeclareLaunchArgument(
             'lift_max_cm', default_value='150',

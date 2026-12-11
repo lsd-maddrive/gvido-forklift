@@ -3,9 +3,20 @@
 <package format="3">
   <name>gvido_vision</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>Датчики, одометрия и калибровка штабеллера Gvido</description>
   <maintainer email="gvido-boss@todo.todo">gvido-boss</maintainer>
   <license>Apache-2.0</license>
+
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>point_lio</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>unitree_lidar_ros2</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
