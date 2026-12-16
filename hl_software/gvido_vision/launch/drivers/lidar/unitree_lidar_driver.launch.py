@@ -33,7 +33,8 @@ def generate_launch_description():
                     {'lidar_ip': '192.168.1.62'},
                     {'local_port': 6201},
                     {'local_ip': '192.168.1.15'},
-                    
+                    # {'local_ip': '192.168.1.15'},
+
                     {'cloud_frame': "unilidar_lidar"},
                     {'cloud_topic': "unilidar/cloud"},
                     {'imu_frame': "unilidar_imu"},
