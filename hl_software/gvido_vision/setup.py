@@ -38,6 +38,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'pcd_to_map_2d = gvido_vision.scripts.mapping.pcd_to_map_2d:main',
         ],
     },
 )

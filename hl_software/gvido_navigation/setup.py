@@ -9,7 +9,9 @@ setup(
     data_files=[
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
-        ('share/' + package_name, ['package.xml']),
+        ('share/' + package_name, ['package.xml', 'README.md']),
+        ('share/' + package_name + '/launch', ['launch/nav2.launch.py']),
+        ('share/' + package_name + '/config', ['config/nav2_diff_drive.yaml']),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
