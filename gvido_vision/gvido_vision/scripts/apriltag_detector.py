@@ -88,22 +88,30 @@ class AprilTagDetectorNode(Node):
         except Exception as e:
             self.get_logger().error(f"Ошибка глубины: {e}")
     
-    def publish_tag_tf(self, tag, position_3d):
-        """Публикует трансформацию camera → tag в /tf"""
+    def publish_tag_tf(self, tag, position_3d, stamp):
+        """Публикует трансформацию camera → tag в /tf с реальным поворотом"""
         t = TransformStamped()
-        t.header.stamp = self.get_clock().now().to_msg()
-        t.header.frame_id = self.camera_frame
-        t.child_frame_id = f"tag_{tag.tag_id}"
+        t.header.stamp = stamp 
+        t.header.frame_id = "oak_rgb_camera_optical_frame"
+        t.child_frame_id = f"tag36h11:{tag.tag_id}"
         
-        t.transform.translation.x = position_3d[0]
-        t.transform.translation.y = position_3d[1]
-        t.transform.translation.z = position_3d[2]
+        t.transform.translation.x = float(position_3d[0])
+        t.transform.translation.y = float(position_3d[1]) 
+        t.transform.translation.z = float(position_3d[2])
         
-        t.transform.rotation.x = 0.0
-        t.transform.rotation.y = 0.0
-        t.transform.rotation.z = 0.0
-        t.transform.rotation.w = 1.0
-        
+        # Вычисляем реальный поворот из матрицы tag.pose_R (3x3)
+        if tag.pose_R is not None:
+            # Переводим матрицу в кватернион
+            import scipy.spatial.transform as st
+            rot = st.Rotation.from_matrix(tag.pose_R)
+            quat = rot.as_quat()  # [x, y, z, w]
+            t.transform.rotation.x = float(quat[0])
+            t.transform.rotation.y = float(quat[1])
+            t.transform.rotation.z = float(quat[2])
+            t.transform.rotation.w = float(quat[3])
+        else:
+            t.transform.rotation.w = 1.0
+            
         self.tf_broadcaster.sendTransform(t)
     
     def calculate_3d_position(self, center, depth_m):
@@ -130,11 +138,20 @@ class AprilTagDetectorNode(Node):
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             
             # Детекция тегов
-            tags = self.detector.detect(gray)
+            tags = self.detector.detect(
+                gray,
+                estimate_tag_pose=True,
+                camera_params=self.camera_params,
+                tag_size=self.tag_size
+            )
             
             # Получаем размеры глубины
             depth_h, depth_w = self.last_depth.shape
             frame_h, frame_w = frame.shape[:2]
+            # Принудительно приводим глубину к размеру картинки
+            if (depth_h, depth_w) != (frame_h, frame_w):
+                self.last_depth = cv2.resize(self.last_depth, (frame_w, frame_h), interpolation=cv2.INTER_NEAREST)
+                depth_h, depth_w = frame_h, frame_w
             
             for tag in tags:
                 center = tag.center
@@ -154,7 +171,8 @@ class AprilTagDetectorNode(Node):
                     pos_3d = self.calculate_3d_position(center, depth_m)
                     if pos_3d:
                         X, Y, Z = pos_3d
-                        self.publish_tag_tf(tag, pos_3d)
+                        # ПЕРЕДАЕМ ВРЕМЯ КАРТИНКИ!
+                        self.publish_tag_tf(tag, pos_3d, msg.header.stamp)
                         self.get_logger().info(f"🔍 Тег {tag.tag_id}: X={X:.3f}, Y={Y:.3f}, Z={Z:.3f} м")
                 else:
                     # Fallback: оценка по размеру тега
@@ -163,7 +181,8 @@ class AprilTagDetectorNode(Node):
                     if width_px > 0:
                         distance = (self.tag_size * frame_w) / width_px
                         pos_3d = [0, 0, distance]
-                        self.publish_tag_tf(tag, pos_3d)
+                        # ПЕРЕДАЕМ ВРЕМЯ КАРТИНКИ!
+                        self.publish_tag_tf(tag, pos_3d, msg.header.stamp)
                         self.get_logger().info(f"🔍 Тег {tag.tag_id}: (приблизительно) Z={distance:.3f} м")
             
             # Визуализация (опционально, для отладки)

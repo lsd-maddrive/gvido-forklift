@@ -1,0 +1,16 @@
+rtabmap:
+  ros__parameters:
+    frame_id: "b_l"
+    map_frame_id: "map"
+    subscribe_rgb: true
+    subscribe_depth: true
+    subscribe_rgbd: false
+    approx_sync: true
+    approx_sync_max_interval: 0.5
+    topic_queue_size: 30
+    sync_queue_size: 30
+    wait_for_transform: 1.0
+    publish_tf: true
+    RGBD/MarkerDetection: "false"
+    RGBD/OptimizeFromGraphEnd: "false"
+    RGBD/OptimizeMaxError: "3.0"

@@ -18,20 +18,24 @@ class TFToTagDetections(Node):
         
         for tr in msg.transforms:
             child = tr.child_frame_id
-            if child.startswith('tag_'):
+            # Проверяем, что фрейм относится к семейству tag36h11
+            if child.startswith('tag36h11:'):
                 try:
-                    tag_id = int(child.replace('tag_', ''))
+                    # Отрезаем "tag36h11:" и получаем ID (например, "3")
+                    tag_id = int(child.split(':')[1])
                 except:
                     continue
                 
                 detection = AprilTagDetection()
-                detection.id = [tag_id]
-                detection.pose.pose.position.x = tr.transform.translation.x
-                detection.pose.pose.position.y = tr.transform.translation.y
-                detection.pose.pose.position.z = tr.transform.translation.z
-                detection.pose.pose.orientation.w = 1.0
+                detection.id = tag_id
+                detection.family = "tag36h11"
+                detection.pose.pose.pose.position.x = tr.transform.translation.x
+                detection.pose.pose.pose.position.y = tr.transform.translation.y
+                detection.pose.pose.pose.position.z = tr.transform.translation.z
+                detection.pose.pose.pose.orientation.w = 1.0
                 detections.detections.append(detection)
         
+        # ВОТ ЭТОТ БЛОК БЫЛ УДАЛЕН! Возвращаем его:
         if detections.detections:
             self.pub.publish(detections)
             self.get_logger().info(f"Опубликовано {len(detections.detections)} тегов")
